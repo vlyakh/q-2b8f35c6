@@ -60,6 +60,14 @@ textarea{min-height:90px;font-family:ui-monospace,Consolas,monospace;font-size:1
 .pair:first-of-type{border-top:0}
 .ask{border-top:1px solid var(--line);padding:12px 0 4px;margin-top:8px}
 .asq{font-weight:600}
+.opts.lk{gap:6px}
+.opts.lk .opt{padding:9px 14px}
+.bar{position:relative;height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:3px}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.bar::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--ink);opacity:.3}
+.trait{margin:10px 0 0}
+.type{font-size:24px;font-weight:700;letter-spacing:.08em}
+.type .near{opacity:.35}
 </style>
 </head>
 <body>
@@ -387,11 +395,62 @@ const FUN = [
   {id:"s_smart",grp:"self",t:"Розум", q:"А наскільки {розумним|розумною}?", o:["Скоріше звичайн{ий|а}","Як більшість","Розумніш{ий|а} за більшість","Дуже {розумний|розумна}, мало хто встигає за моєю думкою"]},
   {id:"s_best",grp:"self",t:"Найкраще в тобі", q:"Що в тобі найкраще, на твою думку?", o:["Зовнішність","Розум","Характер: {добрий|добра}, на мене можна покластися","Почуття гумору","Руки, які все вміють","Вміння любити й піклуватися"]},
 ];
+// Частина 5 «Хто ти»: шкали-твердження, у відсоток сумісності не входять, результат окремими блоками.
+// Близькість: ECR-S (Wei, Russell, Mallinckrodt & Vogel, 2007), 12 тверджень, шкала 1–7. d: anx тривожність, avo уникання.
+//   k:-1 зворотні, як в оригіналі: 1, 5, 8, 9. Власний переклад, не валідований; про близькі стосунки взагалі.
+//   {для чоловіка|для жінки}: чоловік відповідає про партнерку, жінка про партнера.
+// Характер: Mini-IPIP (Donnellan et al., 2006), 20 тверджень, шкала 1–5, той самий переклад, що в match-demo. d: E, A, C, N, O; k:-1 зворотні.
+const SCALES = {
+  a7:{t:"Близькість", hint:"Про близькі стосунки взагалі: як у тебе зазвичай буває.",
+      o:["Зовсім не {згоден|згодна}","Не {згоден|згодна}","Скоріше не {згоден|згодна}","Щось посередині","Скоріше {згоден|згодна}","{Згоден|Згодна}","Повністю {згоден|згодна}"]},
+  b5:{t:"Характер", hint:"{Який|Яка} ти зазвичай, а не {яким|якою} хочеш бути.",
+      o:["Зовсім не про мене","Скоріше ні","Щось посередині","Скоріше так","Точно про мене"]},
+};
+const ECR = [
+  {d:"avo",k:-1,q:"Коли мені важко, мені допомагає звернутися до {партнерки|партнера}."},
+  {d:"anx",k:1, q:"Мені потрібно часто переконуватися, що {партнерка мене любить|партнер мене любить}."},
+  {d:"avo",k:1, q:"Я хочу бути ближче до {партнерки|партнера}, але раз у раз сам{|а} відсторонююсь."},
+  {d:"anx",k:1, q:"Часто відчуваю, що {партнерка не хоче|партнер не хоче} бути так близько, як хотілося б мені."},
+  {d:"avo",k:-1,q:"З багатьма речами я йду до {партнерки|партнера}, зокрема по розраду й підтримку."},
+  {d:"anx",k:1, q:"Моє бажання бути дуже близько іноді відлякує людей."},
+  {d:"avo",k:1, q:"Я намагаюся не підпускати {партнерку|партнера} надто близько."},
+  {d:"anx",k:-1,q:"Я рідко переживаю, що мене покинуть."},
+  {d:"avo",k:-1,q:"Свої проблеми й тривоги я зазвичай обговорюю з {партнеркою|партнером}."},
+  {d:"anx",k:1, q:"Мене засмучує, коли {партнерки|партнера} нема поруч чи на зв'язку саме тоді, коли {вона мені потрібна|він мені потрібен}."},
+  {d:"avo",k:1, q:"Мені стає неспокійно, коли {партнерка|партнер} надто зближується зі мною."},
+  {d:"anx",k:1, q:"Я переживаю, що {партнерка не дорожитиме мною так, як я нею|партнер не дорожитиме мною так, як я ним}."},
+];
+const IPIP = [
+  {d:"E",k:1, q:"На вечірках я душа компанії."},
+  {d:"A",k:1, q:"Я співчуваю іншим, переймаюся їхніми почуттями."},
+  {d:"C",k:1, q:"Хатні справи роблю одразу, не відкладаю."},
+  {d:"N",k:1, q:"У мене часто змінюється настрій."},
+  {d:"O",k:1, q:"У мене яскрава уява."},
+  {d:"E",k:-1,q:"Я мало говорю."},
+  {d:"A",k:-1,q:"Чужі проблеми мене не дуже цікавлять."},
+  {d:"C",k:-1,q:"Я часто забуваю покласти речі на місце."},
+  {d:"N",k:-1,q:"Здебільшого я почуваюся спокійно й розслаблено."},
+  {d:"O",k:-1,q:"Абстрактні ідеї мені не цікаві."},
+  {d:"E",k:1, q:"На вечірках говорю з багатьма різними людьми."},
+  {d:"A",k:1, q:"Я відчуваю емоції інших."},
+  {d:"C",k:1, q:"Я люблю порядок."},
+  {d:"N",k:1, q:"Мене легко засмутити."},
+  {d:"O",k:-1,q:"Мені важко розуміти абстрактні ідеї."},
+  {d:"E",k:-1,q:"У компанії я тримаюся в тіні."},
+  {d:"A",k:-1,q:"Інші люди мені не надто цікаві."},
+  {d:"C",k:-1,q:"У мене часто все в безладі."},
+  {d:"N",k:-1,q:"Мені рідко буває сумно."},
+  {d:"O",k:-1,q:"У мене не дуже багата уява."},
+];
+// Відповідь: ans[id].me = [індекс варіанта], як в інших питаннях; бал = індекс + 1, у зворотних навпаки.
+const LIK = [...ECR.map((x,i)=>({...x, id:"ecr"+(i+1), sc:"a7"})), ...IPIP.map((x,i)=>({...x, id:"ipip"+(i+1), sc:"b5"}))];
 const SECS = {
-  1:{n:"Про тебе", intro:["Частина 1 з 4","Коротко про тебе","Звички й характер, як є насправді, а не як «правильно». Один варіант; якщо буває по-різному, для цього є окремий варіант."]},
-  2:{n:"Звички й характер", intro:["Частина 2 з 4","{Як би ти поставився, якби вона…|Як би ти поставилася, якби він…}","Не про зовнішність, а про звички й характер. Питання «якби {вона|він}…»: як би ти до цього {поставився|поставилася}."]},
-  3:{n:"Ви вдвох", intro:["Частина 3 з 4","Ви вдвох","Уяви {свою ідеальну дівчину|свого ідеального хлопця}. Спершу будні, потім конкретні ситуації. У кожному питанні спершу чого ти чекаєш від {неї|нього} (усе, що підходить), потім як у тебе сам{ого|ої}."]},
-  4:{n:"Як має бути у вас", intro:["Частина 4 з 4","Майбутнє разом","Як ти хочеш, щоб було у вас двох. У кінці три головні речі в житті."]},
+  1:{n:"Про тебе", intro:["Частина 1 з 5","Коротко про тебе","Звички й характер, як є насправді, а не як «правильно». Один варіант; якщо буває по-різному, для цього є окремий варіант."]},
+  2:{n:"Звички й характер", intro:["Частина 2 з 5","{Як би ти поставився, якби вона…|Як би ти поставилася, якби він…}","Не про зовнішність, а про звички й характер. Питання «якби {вона|він}…»: як би ти до цього {поставився|поставилася}."]},
+  3:{n:"Ви вдвох", intro:["Частина 3 з 5","Ви вдвох","Уяви {свою ідеальну дівчину|свого ідеального хлопця}. Спершу будні, потім конкретні ситуації. У кожному питанні спершу чого ти чекаєш від {неї|нього} (усе, що підходить), потім як у тебе сам{ого|ої}."]},
+  4:{n:"Як має бути у вас", intro:["Частина 4 з 5","Майбутнє разом","Як ти хочеш, щоб було у вас двох. У кінці три головні речі в житті."]},
+  5:{n:"Хто ти", intro:["Частина 5 з 5","Хто ти","Остання частина, тепер лише про тебе. Спершу 12 тверджень про близькі стосунки взагалі: як у тебе зазвичай буває, а не тільки в теперішніх. Якщо зараз пари нема, згадай, як було раніше. Не роздумуй довго: перше, що спадає на думку, зазвичай найточніше. У відсоток сумісності це не входить, результат буде окремо."],
+     intro2:["Частина 5 з 5","Характер","Ще 20 коротких тверджень: {який|яка} ти зазвичай, а не {яким|якою} хочеш бути. Шкала тепер коротша, на 5 варіантів."]},
 };
 // Жартівливе питання вставляється після питання з таким id.
 const FUN_AFTER = {order:["s_looks","s_smart","s_best"]};
@@ -402,8 +461,13 @@ const STEPS = [
   {kind:"intro",sec:3}, ...withFun(IDEAL, (x,i)=>({kind:"ideal",i})), ...withFun(SIT, (x,i)=>({kind:"sit",i})),
   {kind:"intro",sec:4}, ...withFun(PAIR, (x,i)=>({kind:"pair",i})),
   {kind:"values"},
+  {kind:"intro",sec:5}, ...ECR.map((x,i)=>({kind:"lik",i})),
+  {kind:"intro",sec:5,sub:1}, ...IPIP.map((x,i)=>({kind:"lik",i:ECR.length+i})),
 ];
-const SECLAB = {1:"Про тебе", 2:"Твоя людина", 3:"Ви вдвох", 4:"Як має бути у вас"};
+// Перший крок частини 5: усе до нього потрібне для сумісності.
+const P5 = STEPS.findIndex(st=>st.kind==="intro" && st.sec===5);
+const KINDS = {self:BASE, want:BASE, sit:SIT, ideal:IDEAL, pair:PAIR, fun:FUN, lik:LIK};
+const SECLAB = {1:"Про тебе", 2:"Твоя людина", 3:"Ви вдвох", 4:"Як має бути у вас", 5:"Хто ти"};
 const SECN = {};
 { let sec = 0; STEPS.forEach(st=>{ if(st.kind==="intro") sec = st.sec; else if(st.kind!=="values"){ st.sec = sec; st.n = SECN[sec] = (SECN[sec]||0) + 1; } }); }
 const lab = (st, t) => `${SECLAB[st.sec]} · ${st.n} з ${SECN[st.sec]} · ${esc(t)}`;
@@ -434,24 +498,25 @@ function render(){
   if(S.view==="quiz") return viewQuiz();
   if(S.view==="result") return viewResult();
   if(S.view==="code") return viewCode();
+  if(S.view==="mine") return viewMine();
 }
 
 // ---------- Початок ----------
 function viewStart(){
-  const p = S.people, both = p[0].done && p[1].done;
+  const p = S.people, ready2 = coreDone(p[0]) && coreDone(p[1]);
   $app.innerHTML = `
     <h1>Анкета сумісності</h1>
-    <p class="muted">Для двох. Кожен проходить окремо, хвилин 15–20. Спершу коротко про себе, потім якою має бути твоя людина і як вона має вчиняти в конкретних ситуаціях. Відповіді іншого не видно, поки обоє не закінчать.</p>
+    <p class="muted">Для двох. Кожен проходить окремо, хвилин 20–25. Спершу коротко про себе, потім якою має бути твоя людина і як вона має вчиняти в конкретних ситуаціях, а наприкінці трохи про характер і про те, як тобі в близьких стосунках. Відповіді іншого не видно, поки обоє не закінчать.</p>
     <div class="card">
       ${[0,1].map(i=>`
         <div class="person">
           <strong style="flex:1">${esc(p[i].name)}</strong>
           ${p[i].done ? `<span class="good small">готово ✓</span> <button class="small" data-file="${i}">Зберегти відповіді</button>`
-            : `<button class="primary" data-start="${i}">${p[i].step>0?"Продовжити":"Почати"}</button>`}
+            : `${coreDone(p[i])?`<span class="muted small">частини 1–4 готові</span> `:""}<button class="primary" data-start="${i}">${p[i].step>0?"Продовжити":"Почати"}</button>`}
         </div>`).join("")}
     </div>
     <div class="row">
-      <button class="primary" id="toResult" ${both?"":"disabled"}>Показати сумісність</button>
+      <button class="primary" id="toResult" ${ready2?"":"disabled"}>Показати сумісність</button>
       <button id="toCode">Обмін кодами</button>
       <button id="reset">Почати спочатку</button>
     </div>
@@ -499,10 +564,11 @@ function viewQuiz(){
   const p = S.people[S.active], g = p.g, pg = other(g);
   const st = STEPS[p.step];
   const pct = Math.round(100 * p.step / STEPS.length);
+  const last = p.step===STEPS.length-1;
   let body = "", a = null, meMulti = true, auto = false;
 
   if(st.kind==="intro"){
-    const [lab, q, txt] = SECS[st.sec].intro;
+    const [lab, q, txt] = st.sub ? SECS[st.sec].intro2 : SECS[st.sec].intro;
     body = `<div class="label">${lab}</div><div class="q">${esc(T(q,g))}</div><p class="muted">${esc(T(txt,g))}</p>${nav(true)}`;
   }
   else if(st.kind==="self"){
@@ -545,11 +611,19 @@ function viewQuiz(){
       <div class="opts">${optBtns(it.o, a.me, "me", g)}</div>${nav(a.me.length>0)}`;
     meMulti = false; auto = true;
   }
+  else if(st.kind==="lik"){
+    // Шкала-твердження: варіанти списком, після вибору сама переходить далі (на останньому кроці ні, щоб було видно «Завершити»).
+    const it = LIK[st.i], sc = SCALES[it.sc]; a = ansOf(p, it.id);
+    body = `<div class="label">${lab(st, sc.t)}</div>
+      <div class="q">${esc(T(it.q,g))}</div><p class="small muted" style="margin:2px 0 0">${esc(T(sc.hint,g))}</p>
+      <div class="opts lk">${optBtns(sc.o, a.me, "me", g)}</div>${nav(a.me.length>0, last)}`;
+    meMulti = false; auto = !last;
+  }
   else if(st.kind==="values"){
     body = `<div class="label">Головне в житті</div>
       <div class="q">Обери рівно три речі, найважливіші для тебе зараз</div>
       <div class="chips" style="margin-top:12px">${VALUES.map((v,k)=>`<button class="chip ${p.val.includes(k)?"on":""}" data-v="${k}">${esc(v)}</button>`).join("")}</div>
-      <p class="small muted">Обрано: ${p.val.length} з 3</p>${nav(p.val.length===3, true)}`;
+      <p class="small muted">Обрано: ${p.val.length} з 3</p>${nav(p.val.length===3, last)}`;
   }
 
   $app.innerHTML = head(p, pct) + `<div class="card">${body}</div>`;
@@ -581,10 +655,15 @@ function dump(p){
   L.push(`Анкета сумісності: ${p.name}`, `Збережено: ${new Date().toLocaleString("uk-UA")}`, "");
   let sec = 0;
   for(const st of STEPS){
-    if(st.kind==="intro"){ sec = st.sec; L.push("", `== Частина ${sec}: ${SECLAB[sec]} ==`, ""); continue; }
-    if(st.kind==="values"){ L.push("", "== Головне в житті ==", p.val.map(k=>VALUES[k]).join(", ") || "—"); continue; }
-    const it = {self:BASE, want:BASE, sit:SIT, ideal:IDEAL, pair:PAIR, fun:FUN}[st.kind][st.i];
-    const a = p.ans[it.id] || {me:[]};
+    if(st.kind==="intro"){ sec = st.sec; L.push("", st.sub ? `-- ${SECS[sec].intro2[1]} --` : `== Частина ${sec}: ${SECLAB[sec]} ==`, ""); continue; }
+    if(st.kind==="values"){ L.push("", "== Головне в житті ==", (p.val||[]).map(k=>VALUES[k]).join(", ") || "—"); continue; }
+    const it = KINDS[st.kind][st.i];
+    const a = (p.ans||{})[it.id] || {me:[]};
+    if(st.kind==="lik"){
+      const sc = SCALES[it.sc], k = Array.isArray(a.me) ? a.me[0] : a.me;
+      L.push(`${st.n}. ${T(it.q,g)}`, `   → ${typeof k==="number" && sc.o[k] ? `${T(sc.o[k],g)} (${k+1} з ${sc.o.length})` : "—"}`);
+      continue;
+    }
     if(st.kind==="self") L.push(`${st.n}. ${T(it.self,g)}`, `   → ${words(it.o, a.me, g)}`);
     else if(st.kind==="want"){
       L.push(`${st.n}. ${it.t}: як би ${T("{поставився|поставилася}",g)}`);
@@ -597,13 +676,14 @@ function dump(p){
     else if(st.kind==="pair") L.push(`${st.n}. ${T(it.want,g)}`, `   → ${words(it.o, a.me, g)}`);
     else if(st.kind==="fun") L.push(`${st.n}. ${T(it.q,g)}`, `   → ${words(it.o, a.me, g)}`);
   }
+  L.push(...scoreLines(p));
   return L.join("\r\n");
 }
 function saveFile(p){
   try{
     const d = new Date(), z = n=>String(n).padStart(2,"0");
     const name = `couple-match-${p.g==="f"?"zhinka":"cholovik"}-${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.json`;
-    const json = JSON.stringify({key:KEY, saved:d.toISOString(), role:p.name, g:p.g, code:encode(p), ans:p.ans, val:p.val, text:dump(p).split("\r\n")}, null, 2);
+    const json = JSON.stringify({key:KEY, saved:d.toISOString(), role:p.name, g:p.g, code:encode(p), ans:p.ans, val:p.val, scores:scoresOf(p), text:dump(p).split("\r\n")}, null, 2);
     const url = URL.createObjectURL(new Blob([json], {type:"application/json;charset=utf-8"}));
     const el = document.createElement("a"); el.href = url; el.download = name; document.body.appendChild(el); el.click(); el.remove();
     setTimeout(()=>URL.revokeObjectURL(url), 2000);
@@ -614,7 +694,7 @@ function step(d){
   const p = S.people[S.active];
   const nxt = p.step + d;
   if(nxt < 0) return go("start");
-  if(nxt >= STEPS.length){ p.done = true; p.step = STEPS.length; saveFile(p); return go("start"); }
+  if(nxt >= STEPS.length){ p.done = true; p.step = STEPS.length; saveFile(p); return go("mine"); }
   p.step = nxt; save(); viewQuiz(); window.scrollTo(0,0);
 }
 
@@ -670,10 +750,141 @@ function compute(){
   return {score, groups, common};
 }
 
+// ---------- Частина 5: підрахунок ----------
+// Бал твердження: індекс варіанта + 1 (1–7 або 1–5), у зворотних навпаки. Середнє по шкалі, лише якщо відповіді на всі її твердження.
+// Близькість: тривожність і уникання 1–7, межа посередині (4): вище 4 високе, 4 і нижче низьке.
+//   обидва низькі надійний, висока лише тривожність тривожний, високе лише уникання уникаючий, обидва високі тривожно-уникаючий.
+// Характер: середнє 1–5 → відсоток (1 = 0 %, 5 = 100 %); емоційна стабільність = 6 − нейротизм.
+// Чотири літери: E/I екстраверсія, N/S відкритість, F/T доброзичливість, J/P сумлінність; вище 3 перша літера, 3 і нижче друга;
+//   у межах ±0.25 від середини (3 чи 4) позначка «близько до середини».
+function likV(p, it){
+  const a = p && p.ans && p.ans[it.id]; if(!a) return null;
+  const k = Array.isArray(a.me) ? a.me[0] : a.me, n = SCALES[it.sc].o.length;
+  if(typeof k!=="number" || k<0 || k>=n) return null;
+  return it.k<0 ? n - k : k + 1;
+}
+function likMeans(p, sc){
+  const acc = {};
+  for(const it of LIK){ if(it.sc!==sc) continue; const v = likV(p, it); if(v==null) return null; (acc[it.d] = acc[it.d] || []).push(v); }
+  const out = {}; for(const d in acc) out[d] = acc[d].reduce((s,x)=>s+x,0)/acc[d].length;
+  return out;
+}
+const nearMid = (v, mid) => Math.abs(v-mid) <= 0.25 + 1e-9;
+function attach(p){
+  const m = likMeans(p, "a7"); if(!m) return null;
+  const hiAnx = m.anx > 4, hiAvo = m.avo > 4;
+  return {anx:m.anx, avo:m.avo, style: hiAnx ? (hiAvo ? "fear" : "anx") : (hiAvo ? "avo" : "sec"), near: nearMid(m.anx,4) || nearMid(m.avo,4)};
+}
+function big5(p){
+  const m = likMeans(p, "b5"); if(!m) return null;
+  const tr = {E:m.E, A:m.A, C:m.C, ES:6-m.N, O:m.O};
+  const letters = [["E","I","E"],["N","S","O"],["F","T","A"],["J","P","C"]].map(([hi,lo,d])=>({ch: tr[d]>3 ? hi : lo, near: nearMid(tr[d],3)}));
+  return {tr, letters, label: letters.map(l=>l.ch).join("")};
+}
+// Опис у третій особі, теперішній час (без роду); {ч|ж} за статтю людини.
+const ASTYLE = {
+  sec:{n:"надійний", d:"У близькості загалом спокійно: довіряє, легко просить про підтримку й охоче її дає. Сварка чи пауза в переписці не здаються кінцем стосунків. Це схильність, а не вирок: у важкі часи буває по-різному."},
+  anx:{n:"тривожний", d:"Близькість дуже важлива, тому легко з'являються тривоги: чи любить, чи не охолоне. Хочеться частіше чути, що все добре, а мовчання й холодність зачіпають сильніше, ніж інших. Це схильність, а не вирок: поруч з уважною й передбачуваною людиною тривога помітно стихає."},
+  avo:{n:"уникаючий", d:"Цінує самостійність, а надто тісна близькість може напружувати: хочеться відступити й впоратися без допомоги. Про почуття й проблеми говорить неохоче. Це схильність, а не вирок: з довірою й без тиску людина поступово відкривається."},
+  fear:{n:"тривожно-уникаючий", d:"Близькості хочеться, але вона ж і насторожує: тягне ближче, а потім хочеться відступити. Буває непросто довіритися й легко засумніватися в почуттях іншого. Це схильність, а не вирок: спокійні, передбачувані стосунки поступово це вирівнюють."},
+};
+// Пара: ключ зі стилів за абеткою. %1/%A людина з першим стилем ключа, %2/%B з другим (%A, %B з великої літери).
+const ADUO = {
+  "sec+sec":"Двоє надійних: найспокійніша комбінація. Про проблеми говорять прямо, без ігор і перевірок, сварки не загрожують стосункам. Що може піти не так: розслабитися й перестати вкладатися. Допомагає: не забувати про увагу, спільний час і нові враження.",
+  "anx+sec":"%A частіше потребує підтвердження, що все добре, а %2 зазвичай дає його спокійно, і тривога стихає. Що може піти не так: якщо питань і перевірок забагато, %2 втомлюється. Допомагає: прості ритуали зв'язку (дзвінок увечері, повідомлення, якщо затримуєшся) і прямі прохання замість перевірок.",
+  "avo+sec":"%A цінує простір, а %2 не тисне, тож з часом відкриватися легше. Що може піти не так: %2 хоче більше тепла й розмов, ніж %1 дає, а прохання про близькість %1 чує як тиск. Допомагає: говорити про потреби спокійно, без звинувачень, і давати час на відповідь.",
+  "fear+sec":"%A і хоче близькості, і остерігається її, а спокій і передбачуваність, які дає %2, поступово цю напругу знімають. Що може піти не так: «то ближче, то далі» вимотує, і %2 може сприймати відступи особисто. Допомагає: не робити висновків з одного відступу, називати вголос, що відбувається, і не грати в «хто кого».",
+  "anx+anx":"Двоє тривожних: багато тепла й близькості, обоє цінують стосунки. Що може піти не так: тривога одного запускає тривогу іншого, і дрібниця на кшталт пізньої відповіді перетворюється на сварку. Допомагає: домовитися про зв'язок наперед, казати прямо, чого бракує, і не з'ясовувати стосунки на піку емоцій.",
+  "anx+avo":"Класична «гойдалка»: %1 наздоганяє, %2 відступає. Чим більше %1 просить близькості, тим більше %2 закривається, а від цього тривога ще сильніша. Допомагає: %1 каже про потребу прямо й без докорів, %2 попереджає про паузу («мені треба година, потім поговоримо») і таки повертається до розмови.",
+  "anx+fear":"Обоє хочуть близькості й обоє сумніваються, чи їх люблять, але %2 ще й відступає, коли стає надто близько. Що може піти не так: %1 сприймає відступ як відмову й тисне, а від тиску %2 віддаляється ще більше. Допомагає: спокійні домовленості про зв'язок і паузи та чесне «мені треба трохи простору, це не через тебе».",
+  "avo+avo":"Двоє уникаючих: багато свободи й мало тиску, кожен живе своїм. Що може піти не так: про важливе мовчать, образи накопичуються, і пара тихо віддаляється. Допомагає: регулярний час удвох і звичка хоча б іноді говорити про почуття, навіть коли незручно.",
+  "avo+fear":"Обоє обережні з близькістю: ніхто не тисне, але й ніхто не відкривається першим. Що може піти не так: у важкий момент кожен закривається, підтримки бракує обом, а %2 ще й мучиться сумнівами. Допомагає: маленькі кроки до відкритості й домовленість говорити про проблеми, а не перечікувати.",
+  "fear+fear":"Обоє і хочуть близькості, і остерігаються її, тож стосунки можуть бути яскравими, але нерівними: то дуже близько, то холодно. Що може піти не так: сумніви одного підсилюють сумніви іншого. Допомагає: повільний темп, передбачуваність і звичка називати свої страхи вголос, а не діяти з них.",
+};
+function duoText(PA, a, PB, b){
+  let x = {P:PA, r:a}, y = {P:PB, r:b};
+  if(x.r.style > y.r.style) [x, y] = [y, x];
+  const n1 = x.P.name.toLowerCase(), n2 = y.P.name.toLowerCase(), cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  return ADUO[x.r.style + "+" + y.r.style].replace(/%A/g, cap(n1)).replace(/%B/g, cap(n2)).replace(/%1/g, n1).replace(/%2/g, n2);
+}
+const TRAITS = [
+  {d:"E", n:"Екстраверсія", lo:"Спокійніше в тиші й з близькими, сили відновлює наодинці.", mid:"І в компанії добре, і наодинці, залежно від настрою.", hi:"Заряджається від людей, легко почувається в компанії."},
+  {d:"A", n:"Доброзичливість", lo:"Тверезо й по суті, чужі емоції зачіпають мало.", mid:"Співчуває, але без зайвої м'якості.", hi:"Тепла, співчутлива людина, зважає на почуття інших."},
+  {d:"C", n:"Сумлінність", lo:"Гнучко й спонтанно, порядок і плани не головне.", mid:"Порядок тримає, але без фанатизму.", hi:"Любить порядок, справи робить одразу, не відкладає."},
+  {d:"ES", n:"Емоційна стабільність", lo:"Емоції відчуває сильно, настрій мінливий, легко засмутити.", mid:"Здебільшого рівно, але дещо може зачепити й вибити з колії.", hi:"Рівний настрій, засмутити непросто."},
+  {d:"O", n:"Відкритість/інтелект", lo:"Практичний погляд: конкретика ближча за абстракції.", mid:"Цікавлять ідеї, але й про практичне не забуває.", hi:"Яскрава уява, цікавлять ідеї й абстрактні речі."},
+];
+const LETTERS = {E:"заряджається від людей", I:"заряджається в тиші й наодинці", N:"уява й ідеї", S:"конкретика й практичність", F:"тепло, зважає на почуття", T:"тверезо, по суті", J:"порядок і план", P:"гнучкість і спонтанність"};
+const pctOf = (v, lo, hi) => Math.round(100*(v-lo)/(hi-lo));
+const fmt1 = x => x.toFixed(1).replace(".", ",");
+const r2 = x => Math.round(x*100)/100;
+const trLevel = (t, v) => v < 2.5 ? t.lo : v > 3.5 ? t.hi : t.mid;
+function scoresOf(p){
+  const a = attach(p), b = big5(p);
+  return {
+    attachment: a && {anxiety:r2(a.anx), avoidance:r2(a.avo), style:ASTYLE[a.style].n, nearMiddle:a.near},
+    big5: b && Object.fromEntries(TRAITS.map(t=>[t.n, {mean:r2(b.tr[t.d]), pct:pctOf(b.tr[t.d],1,5)}])),
+    label: b && b.label, labelNearMiddle: b && b.letters.filter(l=>l.near).map(l=>l.ch),
+  };
+}
+function scoreLines(p){
+  const a = attach(p), b = big5(p), L = ["", "== Результат частини 5 =="];
+  L.push(a ? `Близькість: ${ASTYLE[a.style].n} (тривога ${fmt1(a.anx)} з 7, уникання ${fmt1(a.avo)} з 7; високе означає вище 4)` : "Близькість: ще не пройдено");
+  if(b){
+    TRAITS.forEach(t=>L.push(`${t.n}: ${pctOf(b.tr[t.d],1,5)}% (${fmt1(b.tr[t.d])} з 5)`));
+    const nr = b.letters.filter(l=>l.near).map(l=>l.ch);
+    L.push(`Чотири літери: ${b.label}${nr.length ? ` (близько до середини: ${nr.join(", ")})` : ""}. Ярлик для впізнаваності, пораховано з Big Five, а не офіційний тест MBTI.`);
+  }
+  else L.push("Характер: ще не пройдено");
+  return L;
+}
+
+// ---------- Частина 5: блоки результату (для пари або для однієї людини) ----------
+const notYet = P => `<div class="pair"><strong>${esc(P.name)}</strong> <span class="muted small">ще не пройдено</span></div>`;
+const barRow = (label, v, lo, hi, txt) => `<div class="trait"><div class="spread small"><span>${esc(label)}</span><strong>${txt}</strong></div><div class="bar"><i style="width:${pctOf(v,lo,hi)}%"></i></div></div>`;
+function attCard(ps){
+  const rs = ps.map(P=>attach(P));
+  const one = (P, r) => !r ? notYet(P) : `
+    <div class="pair"><div class="spread"><strong>${esc(P.name)}</strong><strong>${ASTYLE[r.style].n}</strong></div>
+      ${barRow("Тривога в стосунках", r.anx, 1, 7, fmt1(r.anx)+" з 7")}
+      ${barRow("Уникання близькості", r.avo, 1, 7, fmt1(r.avo)+" з 7")}
+      <p class="small" style="margin:8px 0 0">${esc(T(ASTYLE[r.style].d, P.g))}</p>
+      ${r.near?`<p class="small muted" style="margin:4px 0 0">Один з показників близько до середини, тож межа між стилями тут умовна.</p>`:""}</div>`;
+  let duo = "";
+  if(ps.length===2) duo = rs[0] && rs[1] ? `
+    <div class="pair"><h3 style="margin:0 0 4px">Як ви в парі</h3>
+      <p class="small muted" style="margin:0 0 6px">${ps.map((P,i)=>`${esc(P.name)}: ${ASTYLE[rs[i].style].n}`).join(" · ")}</p>
+      <p class="small" style="margin:0">${esc(duoText(ps[0], rs[0], ps[1], rs[1]))}</p></div>`
+    : `<p class="small muted" style="margin-top:10px">«Як ви в парі» з'явиться, коли обоє пройдуть частину 5.</p>`;
+  return `<div class="card"><h2 style="margin-top:0">Близькість і довіра</h2>
+    <p class="muted small">Як людина зазвичай почувається в близьких стосунках (стиль прив'язаності). Риска на смужці: середина шкали, вище неї високе. У відсоток сумісності не входить.</p>
+    ${ps.map((P,i)=>one(P, rs[i])).join("")}${duo}</div>`;
+}
+function b5Card(ps){
+  const one = P => { const r = big5(P); if(!r) return notYet(P);
+    return `<div class="pair"><div class="spread"><strong>${esc(P.name)}</strong><span class="type">${r.letters.map(l=>`<span class="${l.near?"near":""}">${l.ch}</span>`).join("")}</span></div>
+      ${TRAITS.map(t=>{ const v = r.tr[t.d]; return barRow(t.n, v, 1, 5, pctOf(v,1,5)+"%") + `<p class="small muted" style="margin:2px 0 0">${esc(trLevel(t, v))}</p>`; }).join("")}
+      <p class="small" style="margin:10px 0 0">${r.letters.map(l=>`<strong>${l.ch}</strong>: ${esc(LETTERS[l.ch])}${l.near?` <span class="muted">(близько до середини)</span>`:""}`).join("<br>")}</p></div>`; };
+  return `<div class="card"><h2 style="margin-top:0">Характер</h2>
+    <p class="muted small">Велика п'ятірка (Big Five), коротка версія на 20 тверджень. У відсоток сумісності не входить.</p>
+    ${ps.map(one).join("")}
+    <p class="muted small" style="margin-top:10px">Чотири літери: це ярлик для впізнаваності, пораховано з Big Five, а не офіційний тест MBTI. Бліда літера близько до середини: могла б бути й протилежною.</p></div>`;
+}
+// Одразу після завершення: результат частини 5 того, хто щойно пройшов.
+function viewMine(){
+  const p = S.people[S.active], ready2 = coreDone(S.people[0]) && coreDone(S.people[1]);
+  $app.innerHTML = `
+    <div class="spread"><h1>Готово</h1><button id="home" class="small">На початок</button></div>
+    <p class="muted">${esc(p.name)}: ось що вийшло в останній частині. ${ready2 ? "Сумісність пари вже можна подивитися." : "Сумісність пари з'явиться, коли обоє пройдуть анкету."}</p>
+    ${attCard([p])}${b5Card([p])}
+    <div class="row"><button class="primary" id="toResult" ${ready2?"":"disabled"}>Показати сумісність</button></div>`;
+  document.getElementById("toResult").onclick=()=>go("result");
+}
+
 // ---------- Результат ----------
 function viewResult(){
   const [X,Y] = S.people;
-  if(!(X.done && Y.done)) return go("start");
+  if(!(coreDone(X) && coreDone(Y))) return go("start");
   const r = compute(), nx = esc(X.name), ny = esc(Y.name), pc = x=>Math.round(100*x);
   const mark = m => m==null ? "" : m>=0.99 ? `<span class="good">✓</span>` : m>=0.5 ? `<span class="warn">≈</span>` : `<span class="warn">✗</span>`;
   const worst = o => Math.min(o.ma==null?1:o.ma, o.mb==null?1:o.mb);
@@ -726,13 +937,16 @@ function viewResult(){
       <p><strong>${ny}:</strong> ${Y.val.map(k=>esc(VALUES[k]).toLowerCase()).join(", ")}</p>
       ${r.common.length?`<p class="good">Спільне: ${r.common.map(k=>esc(VALUES[k]).toLowerCase()).join(", ")}</p>`:""}
     </div>
-    <p class="muted small">Як рахується: те, що один сказав про себе, порівнюється з тим, що підходить іншому; «байдуже» не рахується. В останній частині дивиться, чи є спільний варіант. Сусідній варіант на шкалі дає частковий збіг. Питання 90 %, головне в житті 10 %. Число грубе; головне тут те, що варто обговорити.</p>
+    ${attCard([X,Y])}
+    ${b5Card([X,Y])}
+    <p class="muted small">Як рахується відсоток сумісності: те, що один сказав про себе, порівнюється з тим, що підходить іншому; «байдуже» не рахується. У частині «Як має бути у вас» дивиться, чи є спільний варіант. Сусідній варіант на шкалі дає частковий збіг. Питання 90 %, головне в житті 10 %. Число грубе; головне тут те, що варто обговорити.</p>
   `;
 }
 
 // ---------- Обмін кодами ----------
 function encode(p){ return btoa(unescape(encodeURIComponent(JSON.stringify({n:p.name,g:p.g,a:p.ans,v:p.val})))); }
-function decode(s){ const o=JSON.parse(decodeURIComponent(escape(atob(s.trim())))); return {name:o.n, g:o.g, ans:o.a, val:o.v, done:true, step:STEPS.length}; }
+// Код несе всі відповіді (ans), тож і частину 5. imp: код партнера, знімок як є; старі коди без частини 5 лишаються готовими.
+function decode(s){ const o=JSON.parse(decodeURIComponent(escape(atob(s.trim())))); return {name:o.n, g:o.g, ans:o.a||{}, val:o.v||[], done:true, step:STEPS.length, imp:true}; }
 function viewCode(){
   const p=S.people;
   $app.innerHTML = `
@@ -741,7 +955,7 @@ function viewCode(){
     ${[0,1].map(i=>`
       <div class="card">
         <h3 style="margin-top:0">${esc(p[i].name)}</h3>
-        ${p[i].done?`<textarea readonly id="out${i}">${encode(p[i])}</textarea>
+        ${coreDone(p[i])?`<textarea readonly id="out${i}">${encode(p[i])}</textarea>
           <div class="row" style="margin-top:8px"><button data-copy="${i}">Скопіювати код</button></div>`:`<p class="muted small">Ще не пройдено.</p>`}
         <div class="label" style="margin-top:14px">Вставити код замість цього учасника</div>
         <textarea id="in${i}" placeholder="Код"></textarea>
@@ -762,15 +976,18 @@ function viewCode(){
 function isAnswered(p, st){
   if(st.kind==="intro") return true;
   if(st.kind==="values") return p.val.length===3;
-  const it = {self:BASE, want:BASE, sit:SIT, ideal:IDEAL, pair:PAIR, fun:FUN}[st.kind][st.i], a = p.ans[it.id];
+  const it = KINDS[st.kind][st.i], a = (p.ans||{})[it.id];
   if(!a) return false;
   const me = Array.isArray(a.me) ? a.me : [];
   if(st.kind==="want") return Array.isArray(a.att) && a.att.length===it.ask.length && a.att.every(x=>x!=null);
   if(st.kind==="sit" || st.kind==="ideal") return me.length>0 && (a.want===null || (Array.isArray(a.want) && a.want.length>0));
   return me.length>0;
 }
+// Частини 1–4 пройдені: для сумісності цього досить, частина 5 окремо. Код партнера (done) вважається готовим як є.
+function coreDone(p){ return !!p.done || STEPS.slice(0, P5).every(st=>isAnswered(p, st)); }
+// Змінився список питань: відкриваємо на першому питанні без відповіді, відповіді не губляться. Код партнера не чіпаємо.
 S.people.forEach(p=>{
-  if(p.sig===STEPS.length) return;
+  if(p.sig===STEPS.length || p.imp) return;
   if(p.done || p.step>0){
     let k = STEPS.findIndex(st=>!isAnswered(p, st));
     if(k<0){ p.done = true; p.step = STEPS.length; }

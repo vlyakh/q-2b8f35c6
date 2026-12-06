@@ -1,5 +1,5 @@
 // Кеш для роботи без інтернету: спершу мережа (щоб підтягувались оновлення), без мережі береться збережена копія.
-const CACHE = "couple-match-v1";
+const CACHE = "couple-match-v2";
 const FILES = ["./", "./index.html"];
 
 self.addEventListener("install", e => {
